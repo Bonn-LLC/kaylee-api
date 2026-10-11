@@ -74,4 +74,50 @@ export class StatsService {
       services,
     }
   }
+
+  /** @Staff — thống kê cá nhân: số đơn đã hoàn thành (không có doanh thu) */
+  async getMyStats(month: string | undefined, staffId: number) {
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      throw new HttpException(
+        { error: 'Tháng không hợp lệ. Định dạng YYYY-MM.' },
+        HttpStatus.BAD_REQUEST,
+      )
+    }
+
+    const [year, monthNum] = month.split('-').map(Number)
+    const monthStart = new Date(year, monthNum - 1, 1, 0, 0, 0)
+    const monthEnd = new Date(year, monthNum, 0, 23, 59, 59, 999)
+    const daysInMonth = new Date(year, monthNum, 0).getDate()
+
+    // "Từ đó tới giờ": tổng mọi đơn hoàn thành của staff, không giới hạn thời gian
+    const totalCompleted = await this.prisma.booking.count({
+      where: { staffId, status: 'COMPLETED' },
+    })
+
+    const monthCompleted = await this.prisma.booking.findMany({
+      where: {
+        staffId,
+        status: 'COMPLETED',
+        completedAt: { gte: monthStart, lte: monthEnd },
+      },
+      select: { completedAt: true },
+    })
+
+    const daily: { date: string; count: number }[] = []
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${month}-${String(day).padStart(2, '0')}`
+      daily.push({
+        date: dateStr,
+        count: monthCompleted.filter(
+          (b) => b.completedAt && toDateString(b.completedAt) === dateStr,
+        ).length,
+      })
+    }
+
+    return {
+      month,
+      summary: { totalCompleted, monthCompleted: monthCompleted.length },
+      daily,
+    }
+  }
 }

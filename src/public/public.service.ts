@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
-import { TIME_SLOTS, toDateString } from '../common/utils/booking.util'
+import { ScheduleService } from '../schedule/schedule.service'
 
 function maskPhone(phone: string) {
   if (!phone || phone.length < 7) return phone
@@ -9,7 +9,10 @@ function maskPhone(phone: string) {
 
 @Injectable()
 export class PublicService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private scheduleService: ScheduleService,
+  ) {}
 
   /** @Public — bảng giá cho website đặt lịch */
   async getServices() {
@@ -33,47 +36,23 @@ export class PublicService {
     }
   }
 
-  /** @Public — khung giờ đã kín (?month=YYYY-MM hoặc ?date=YYYY-MM-DD) */
+  /**
+   * @Public — lịch trống cho website đặt lịch (?month=YYYY-MM hoặc ?date=YYYY-MM-DD).
+   * Slot sinh từ lịch làm việc của staff theo ngày; capacity = số staff làm trong slot đó.
+   * Không trả tên nhân viên (thông tin nội bộ).
+   */
   async getAvailability(month?: string, date?: string) {
-    const slots = [...TIME_SLOTS]
-    const blocked: Record<string, string[]> = {}
-
-    const markDay = (day: string, bookedTimes: string[]) => {
-      blocked[day] = slots.filter((slot) => bookedTimes.includes(slot))
-    }
-
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      const bookings = await this.prisma.booking.findMany({
-        where: {
-          bookingDate: date,
-          status: { in: ['PENDING', 'CONFIRMED'] },
-        },
-        select: { bookingTime: true },
-      })
-      markDay(date, bookings.map((b) => b.bookingTime))
-      return { date, blocked: blocked[date] ?? [] }
+      const day = await this.scheduleService.getDayAvailability(date)
+      return {
+        date,
+        closed: day.closed,
+        slots: day.slots.map(({ time, capacity, remaining }) => ({ time, capacity, remaining })),
+      }
     }
 
     if (month && /^\d{4}-\d{2}$/.test(month)) {
-      const [year, monthNum] = month.split('-').map(Number)
-      const daysInMonth = new Date(year, monthNum, 0).getDate()
-      const startDate = `${month}-01`
-      const endDate = toDateString(new Date(year, monthNum, 0))
-
-      const bookings = await this.prisma.booking.findMany({
-        where: {
-          bookingDate: { gte: startDate, lte: endDate },
-          status: { in: ['PENDING', 'CONFIRMED'] },
-        },
-        select: { bookingDate: true, bookingTime: true },
-      })
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${month}-${String(day).padStart(2, '0')}`
-        const bookedTimes = bookings.filter((b) => b.bookingDate === dateStr).map((b) => b.bookingTime)
-        if (bookedTimes.length > 0) markDay(dateStr, bookedTimes)
-      }
-      return { month, blocked }
+      return this.scheduleService.getMonthAvailability(month)
     }
 
     throw new HttpException(
@@ -84,7 +63,10 @@ export class PublicService {
 
   /** @Public — hóa đơn cho khách qua link chia sẻ (SĐT được che) */
   async getBill(token: string) {
-    const booking = await this.prisma.booking.findUnique({ where: { shareToken: token } })
+    const booking = await this.prisma.booking.findUnique({
+      where: { shareToken: token },
+      include: { staff: { select: { name: true } } },
+    })
     if (!booking) throw new NotFoundException({ error: 'Không tìm thấy hóa đơn.' })
     return {
       ok: true,
@@ -97,6 +79,7 @@ export class PublicService {
         bookingDate: booking.bookingDate,
         bookingTime: booking.bookingTime,
         status: booking.status,
+        staffName: booking.staff?.name ?? null,
         note: booking.note,
       },
     }

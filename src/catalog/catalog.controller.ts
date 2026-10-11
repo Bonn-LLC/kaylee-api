@@ -11,15 +11,19 @@ import {
   Req,
 } from '@nestjs/common'
 import { CatalogService } from './catalog.service'
-import { Admin } from '../common/decorators/api-scope.decorator'
+import { Admin, Staff } from '../common/decorators/api-scope.decorator'
 import type { AdminRequest } from '../common/guards/api-scope.guard'
 
-/** @Admin — quản lý danh mục & dịch vụ (toàn bộ cần đăng nhập admin) */
+/**
+ * @Admin — quản lý danh mục & dịch vụ.
+ * Riêng GET / (xem danh mục) mở cho staff: staff cần danh mục để thêm lịch tại quầy.
+ */
 @Controller('api/catalog')
 @Admin()
 export class CatalogController {
   constructor(private catalogService: CatalogService) {}
 
+  @Staff()
   @Get()
   list() {
     return this.catalogService.list()

@@ -44,6 +44,31 @@ async function main() {
     created += 1
   }
   console.log(`✔ Catalog sẵn sàng: +${created} dịch vụ mới được thêm`)
+
+  // ----- Cài đặt salon: bước slot mặc định 60 phút -----
+  await prisma.salonSetting.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, slotMinutes: 60 },
+  })
+  console.log('✔ Cài đặt salon sẵn sàng: slot 60 phút')
+
+  // ----- Lịch tuần mặc định cho staff chưa có lịch: ca 09:00–12:00 và 13:00–18:00 mọi ngày -----
+  const staffs = await prisma.staff.findMany({
+    where: { isActive: true, shiftTemplates: { none: {} } },
+    select: { id: true },
+  })
+  for (const staff of staffs) {
+    for (let weekday = 0; weekday <= 6; weekday++) {
+      await prisma.staffShiftTemplate.createMany({
+        data: [
+          { staffId: staff.id, weekday, startTime: '09:00', endTime: '12:00' },
+          { staffId: staff.id, weekday, startTime: '13:00', endTime: '18:00' },
+        ],
+      })
+    }
+  }
+  if (staffs.length > 0) console.log(`✔ Lịch tuần mặc định cho ${staffs.length} staff mới`)
 }
 
 main()

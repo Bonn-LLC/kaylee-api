@@ -8,6 +8,9 @@ import { BookingsModule } from './bookings/bookings.module'
 import { CatalogModule } from './catalog/catalog.module'
 import { StatsModule } from './stats/stats.module'
 import { PublicModule } from './public/public.module'
+import { StaffModule } from './staff/staff.module'
+import { UploadsModule } from './uploads/uploads.module'
+import { ScheduleModule } from './schedule/schedule.module'
 
 @Module({
   imports: [
@@ -18,6 +21,9 @@ import { PublicModule } from './public/public.module'
     BookingsModule,
     CatalogModule,
     StatsModule,
+    StaffModule,
+    UploadsModule,
+    ScheduleModule,
     PublicModule,
   ],
   providers: [

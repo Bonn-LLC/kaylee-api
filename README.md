@@ -21,7 +21,7 @@ Mọi endpoint **mặc định yêu cầu admin** (guard toàn cục `ApiScopeGu
 ## Chạy local
 
 ```bash
-cp .env.example .env   # điền DATABASE_URL, AUTH_SECRET (giữ nguyên giá trị cũ để session cookie cũ vẫn hợp lệ)
+tạo file .env         # điền DATABASE_URL, AUTH_SECRET (xem khối biến môi trường ở mục Deploy bên dưới)
 npm install            # tự chạy prisma generate
 npx prisma migrate deploy
 npm run db:seed        # tạo tài khoản admin + catalog mẫu (idempotent)
@@ -37,11 +37,9 @@ docker build -t kaylee-api .
 docker run -d --env-file .env -p 3001:3001 kaylee-api
 ```
 
-Container tự chạy `prisma migrate deploy` trước khi start. Production khác domain với frontend (FE Vercel + API VPS) thì đặt:
+Container tự chạy `prisma migrate deploy` trước khi start. Nếu frontend chạy ở origin khác API (khác port cũng tính) thì đặt:
 
 ```
-COOKIE_SAME_SITE=none
-COOKIE_SECURE=true
 FRONTEND_URLS=https://admin.kaylee.vn,https://kaylee.vn
 BILL_BASE_URL=https://kaylee.vn
 ```

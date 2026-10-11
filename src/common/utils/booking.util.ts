@@ -1,9 +1,7 @@
 // Port từ lib/booking.ts của kaylee-admin — logic dùng chung cho API admin và API công khai.
 // Giữ nguyên mọi message lỗi tiếng Việt để frontend hiển thị không đổi.
 
-export const TIME_SLOTS = ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00'] as const
-
-export type BookingService = { vi: string; en: string; price: string; category: string }
+export type BookingService = { vi: string; en: string; price: string; category: string; isCustom?: boolean }
 
 export function toDateString(date: Date) {
   const y = date.getFullYear()
@@ -32,12 +30,18 @@ export function isValidTimeString(value: unknown) {
   return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value)
 }
 
+// Chuẩn hoá về dạng 10 số bắt đầu bằng 0: bỏ dấu cách . - ( ) và đổi đầu +84/84 → 0
 export function normalizePhone(raw: unknown) {
-  return typeof raw === 'string' ? raw.replace(/[\s.\-()]/g, '') : ''
+  if (typeof raw !== 'string') return ''
+  let phone = raw.replace(/[\s.\-()]/g, '')
+  if (/^\+84/.test(phone)) phone = `0${phone.slice(3)}`
+  else if (/^84\d{9}$/.test(phone)) phone = `0${phone.slice(2)}`
+  return phone
 }
 
+// Số di động Việt Nam: 10 số, đầu 03/05/07/08/09 (VD 0912345678)
 export function isValidPhone(phone: string) {
-  return /^(\+84|84|0)\d{8,10}$/.test(phone)
+  return /^0(3|5|7|8|9)\d{8}$/.test(phone)
 }
 
 // '400.000' → 400000, '200.000 – 250.000' → 200000 (giá từ), '30.000/bộ' → 30000;
@@ -64,13 +68,16 @@ export type ValidatedBooking = {
   totalPrice: number
 }
 
-// Dùng chung cho API công khai (app client) và API admin; phone được phép rỗng (khách tại quầy)
+// Dùng chung cho API công khai (app client) và API admin; util chỉ kiểm format —
+// việc bắt buộc SĐT do service quyết định (hiện tại: mọi lịch đều cần SĐT)
 export function validateBookingInput(body: any): { error: string } | { data: ValidatedBooking } {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
   if (name.length < 2 || name.length > 80) return { error: 'Vui lòng nhập họ và tên.' }
 
   const phone = normalizePhone(body?.phone)
-  if (phone && !isValidPhone(phone)) return { error: 'Số điện thoại không hợp lệ. Ví dụ: 0912345678.' }
+  if (phone && !isValidPhone(phone)) {
+    return { error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam (VD: 0912345678).' }
+  }
 
   const date = body?.date
   if (!isValidDateString(date)) return { error: 'Ngày đặt lịch không hợp lệ.' }
@@ -78,8 +85,9 @@ export function validateBookingInput(body: any): { error: string } | { data: Val
   if (date < today) return { error: 'Không thể đặt lịch cho ngày đã qua. Vui lòng chọn ngày khác.' }
 
   const time = body?.time
-  if (!isValidTimeString(time) || !(TIME_SLOTS as readonly string[]).includes(time))
-    return { error: 'Khung giờ không hợp lệ. Vui lòng chọn lại trên lịch.' }
+  // Chỉ kiểm định dạng + quá khứ; slot có hợp lệ theo lịch làm việc ngày đó
+  // (và còn chỗ hay không) do BookingsService.assertSlotAvailable kiểm với DB
+  if (!isValidTimeString(time)) return { error: 'Khung giờ không hợp lệ. Vui lòng chọn lại trên lịch.' }
   if (date === today && time <= nowTimeString())
     return { error: 'Khung giờ này đã qua. Vui lòng chọn khung giờ khác.' }
 
@@ -92,6 +100,8 @@ export function validateBookingInput(body: any): { error: string } | { data: Val
       en: typeof service.en === 'string' ? service.en.slice(0, 120) : service.vi.slice(0, 120),
       price: service.price.slice(0, 40),
       category: typeof service.category === 'string' ? service.category.slice(0, 60) : 'Khác',
+      // Dịch vụ tự điền tại quầy (không có trong danh mục): chỉ là cờ đánh dấu
+      ...(service.isCustom === true ? { isCustom: true } : {}),
     }))
   if (services.length === 0) return { error: 'Vui lòng chọn ít nhất một dịch vụ.' }
 
