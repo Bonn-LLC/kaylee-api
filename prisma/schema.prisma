@@ -26,6 +26,24 @@ model Admin {
   createdAt    DateTime @default(now())
 }
 
+model Staff {
+  id             Int                 @id @default(autoincrement())
+  username       String              @unique
+  passwordHash   String
+  name           String
+  dob            String
+  phone          String?
+  photoUrl       String?
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  bookings       Booking[]
+  shiftTemplates StaffShiftTemplate[]
+  shifts         StaffShift[]
+  dayOffs        StaffDayOff[]
+
+  @@map("staffs")
+}
+
 model Booking {
   id           Int           @id @default(autoincrement())
   customerName String
@@ -39,9 +57,14 @@ model Booking {
   note         String?
   cancelReason String?
   shareToken   String?       @unique
+  staffId      Int?
+  staff        Staff?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  claimedAt    DateTime?
+  completedAt  DateTime?
   createdAt    DateTime      @default(now())
 
   @@index([bookingDate])
+  @@index([staffId])
 }
 
 model Category {
@@ -66,4 +89,57 @@ model Service {
 
   @@index([categoryId])
   @@map("services")
+}
+
+// Lịch tuần mặc định: weekday 0 = Chủ nhật .. 6 = Thứ bảy
+model StaffShiftTemplate {
+  id        Int    @id @default(autoincrement())
+  staffId   Int
+  staff     Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  weekday   Int
+  startTime String
+  endTime   String
+
+  @@index([staffId])
+}
+
+// Ca làm chỉnh riêng theo ngày cụ thể (khi có thì thay hoàn toàn lịch tuần của staff đó ngày đó)
+model StaffShift {
+  id        Int    @id @default(autoincrement())
+  staffId   Int
+  staff     Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date      String
+  startTime String
+  endTime   String
+
+  @@index([date])
+  @@index([staffId, date])
+}
+
+// Nhân viên nghỉ riêng một ngày (để không rơi về lịch tuần mặc định)
+model StaffDayOff {
+  id      Int   @id @default(autoincrement())
+  staffId Int
+  staff   Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date    String
+
+  @@unique([staffId, date])
+}
+
+// Cấu hình theo ngày: đóng cửa, override bước slot, chặn từng slot
+model DaySchedule {
+  id           Int      @id @default(autoincrement())
+  date         String   @unique
+  isClosed     Boolean  @default(false)
+  slotMinutes  Int?
+  blockedTimes String[] @default([])
+}
+
+// Cài đặt chung của salon (singleton id = 1)
+model SalonSetting {
+  id          Int      @id @default(1)
+  slotMinutes Int      @default(60)
+  // Khoảng nghỉ cố định lặp lại mỗi ngày (VD nghỉ trưa), dạng 'HH:MM-HH:MM'
+  breakTimes  String[] @default([])
+  updatedAt   DateTime @updatedAt
 }
