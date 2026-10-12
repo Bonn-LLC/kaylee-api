@@ -110,6 +110,17 @@ export class BookingsController {
     return this.bookingsService.update(id, req.body, req.session ?? null)
   }
 
+  /**
+   * @Staff/@Admin — đổi dịch vụ của đơn (khách thêm/bớt dịch vụ khi làm), tổng tiền tính lại.
+   * Đơn COMPLETED/CANCELLED bị chặn; staff chỉ sửa đơn mình đã nhận.
+   * Handler mở @Staff, quyền chi tiết do service kiểm theo session.
+   */
+  @Staff()
+  @Patch(':id/services')
+  updateServices(@Param('id', ParseIntPipe) id: number, @Req() req: AdminRequest) {
+    return this.bookingsService.updateServices(id, req.body, req.session ?? null)
+  }
+
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.bookingsService.remove(id)

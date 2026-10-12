@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
-import { parsePriceVnd, todayDateString, validateBookingInput } from '../common/utils/booking.util'
+import { parsePriceVnd, parseServicesList, todayDateString, validateBookingInput } from '../common/utils/booking.util'
 import { ScheduleService } from '../schedule/schedule.service'
 import type { SessionInfo } from '../auth/auth.service'
 
@@ -342,6 +342,49 @@ export class BookingsService {
     }
 
     const booking = await this.prisma.booking.update({ where: { id }, data, include: BOOKING_INCLUDE })
+    return { ok: true, booking: this.serialize(booking) }
+  }
+
+  /**
+   * @Staff/@Admin — đổi dịch vụ của đơn: khách thường thêm/bớt dịch vụ trong quá trình làm.
+   * Tổng tiền tính lại theo giá mới. Đơn COMPLETED/CANCELLED khóa không sửa được.
+   * Staff chỉ sửa đơn mình đã nhận và chỉ khi đơn đã được admin xác nhận (khớp luồng nhận lịch).
+   */
+  async updateServices(id: number, body: any, session: SessionInfo | null) {
+    const existing = await this.prisma.booking.findUnique({ where: { id } })
+    if (!existing) throw new NotFoundException({ error: 'Không tìm thấy lịch hẹn.' })
+
+    // Khóa trạng thái kiểm TRƯỚC quyền: đơn COMPLETED/CANCELLED thì ai cũng không sửa được
+    if (existing.status === 'COMPLETED') {
+      throw new HttpException({ error: 'Đơn đã hoàn thành — không thể đổi dịch vụ.' }, HttpStatus.BAD_REQUEST)
+    }
+    if (existing.status === 'CANCELLED') {
+      throw new HttpException({ error: 'Đơn đã bị hủy — không thể đổi dịch vụ.' }, HttpStatus.BAD_REQUEST)
+    }
+
+    if (session?.role === 'staff') {
+      if (existing.staffId === null) {
+        throw new ForbiddenException({ error: 'Bạn chưa nhận lịch này.' })
+      }
+      const me = await this.prisma.staff.findUnique({ where: { username: session.username }, select: { id: true } })
+      if (!me || existing.staffId !== me.id) {
+        throw new ForbiddenException({ error: 'Lịch này không phải của bạn.' })
+      }
+      if (existing.status !== 'CONFIRMED') {
+        throw new ConflictException({ error: 'Lịch này chưa được admin xác nhận — không thể đổi dịch vụ.' })
+      }
+    }
+
+    const parsed = parseServicesList(body?.services)
+    if ('error' in parsed) {
+      throw new HttpException({ error: parsed.error }, HttpStatus.BAD_REQUEST)
+    }
+
+    const booking = await this.prisma.booking.update({
+      where: { id },
+      data: { services: parsed.services, totalPrice: parsed.totalPrice },
+      include: BOOKING_INCLUDE,
+    })
     return { ok: true, booking: this.serialize(booking) }
   }
 
