@@ -32,7 +32,7 @@ export class AuthController {
    * Cookie giữ nguyên tên `kaylee_admin_session`, token mang theo role.
    */
   @Public()
-  // @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } }) // chống brute-force: 5 lần / 15 phút / IP
+  @Throttle({ default: { limit: 5, ttl: 15 * 60 * 1000 } }) // chống brute-force: 5 lần / 15 phút / IP
   @Post("login")
   @HttpCode(200)
   async login(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
