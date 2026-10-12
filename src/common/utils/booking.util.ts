@@ -59,6 +59,26 @@ export function formatPriceVnd(price: string) {
   return price.replace(/(\d[\d.,]*\d|\d)/g, '$1₫')
 }
 
+// Sanitize mảng dịch vụ từ body + tính tổng tiền — dùng chung cho tạo đơn và sửa dịch vụ đơn
+export function parseServicesList(raw: unknown): { error: string } | { services: BookingService[]; totalPrice: number } {
+  const rawServices = Array.isArray(raw) ? raw : []
+  const services: BookingService[] = rawServices
+    .slice(0, 10)
+    .filter((service: any) => service && typeof service.vi === 'string' && typeof service.price === 'string')
+    .map((service: any) => ({
+      vi: service.vi.slice(0, 120),
+      en: typeof service.en === 'string' ? service.en.slice(0, 120) : service.vi.slice(0, 120),
+      price: service.price.slice(0, 40),
+      category: typeof service.category === 'string' ? service.category.slice(0, 60) : 'Khác',
+      // Dịch vụ tự điền tại quầy (không có trong danh mục): chỉ là cờ đánh dấu
+      ...(service.isCustom === true ? { isCustom: true } : {}),
+    }))
+  if (services.length === 0) return { error: 'Vui lòng chọn ít nhất một dịch vụ.' }
+
+  const totalPrice = services.reduce((total, service) => total + parsePriceVnd(service.price), 0)
+  return { services, totalPrice }
+}
+
 export type ValidatedBooking = {
   name: string
   phone: string
@@ -91,20 +111,7 @@ export function validateBookingInput(body: any): { error: string } | { data: Val
   if (date === today && time <= nowTimeString())
     return { error: 'Khung giờ này đã qua. Vui lòng chọn khung giờ khác.' }
 
-  const rawServices = Array.isArray(body?.services) ? body.services : []
-  const services: BookingService[] = rawServices
-    .slice(0, 10)
-    .filter((service: any) => service && typeof service.vi === 'string' && typeof service.price === 'string')
-    .map((service: any) => ({
-      vi: service.vi.slice(0, 120),
-      en: typeof service.en === 'string' ? service.en.slice(0, 120) : service.vi.slice(0, 120),
-      price: service.price.slice(0, 40),
-      category: typeof service.category === 'string' ? service.category.slice(0, 60) : 'Khác',
-      // Dịch vụ tự điền tại quầy (không có trong danh mục): chỉ là cờ đánh dấu
-      ...(service.isCustom === true ? { isCustom: true } : {}),
-    }))
-  if (services.length === 0) return { error: 'Vui lòng chọn ít nhất một dịch vụ.' }
-
-  const totalPrice = services.reduce((total, service) => total + parsePriceVnd(service.price), 0)
-  return { data: { name, phone, date, time, services, totalPrice } }
+  const parsed = parseServicesList(body?.services)
+  if ('error' in parsed) return parsed
+  return { data: { name, phone, date, time, services: parsed.services, totalPrice: parsed.totalPrice } }
 }
