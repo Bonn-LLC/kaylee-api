@@ -1,0 +1,24 @@
+name: Deploy to unclebonn vps
+
+on: 
+  push:
+    branches: [main]
+
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Join Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: Pull code and rebuild docker
+        run: > 
+          tailscale ssh unclebonn@100.117.128.125
+          "set -e; cd ~/kaylee/kaylee-api &&
+          git pull --ff-only origin main && 
+          docker compose up -d --build &&
+          docker image prune -f"
