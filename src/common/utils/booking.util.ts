@@ -1,7 +1,13 @@
 // Port từ lib/booking.ts của kaylee-admin — logic dùng chung cho API admin và API công khai.
 // Giữ nguyên mọi message lỗi tiếng Việt để frontend hiển thị không đổi.
 
-export type BookingService = { vi: string; en: string; price: string; category: string; isCustom?: boolean }
+export type BookingService = {
+  vi: string
+  en: string
+  price: string
+  category: string
+  isCustom?: boolean
+}
 
 export function toDateString(date: Date) {
   const y = date.getFullYear()
@@ -60,11 +66,16 @@ export function formatPriceVnd(price: string) {
 }
 
 // Sanitize mảng dịch vụ từ body + tính tổng tiền — dùng chung cho tạo đơn và sửa dịch vụ đơn
-export function parseServicesList(raw: unknown): { error: string } | { services: BookingService[]; totalPrice: number } {
+export function parseServicesList(
+  raw: unknown,
+): { error: string } | { services: BookingService[]; totalPrice: number } {
   const rawServices = Array.isArray(raw) ? raw : []
   const services: BookingService[] = rawServices
     .slice(0, 10)
-    .filter((service: any) => service && typeof service.vi === 'string' && typeof service.price === 'string')
+    .filter(
+      (service: any) =>
+        service && typeof service.vi === 'string' && typeof service.price === 'string',
+    )
     .map((service: any) => ({
       vi: service.vi.slice(0, 120),
       en: typeof service.en === 'string' ? service.en.slice(0, 120) : service.vi.slice(0, 120),
@@ -96,7 +107,9 @@ export function validateBookingInput(body: any): { error: string } | { data: Val
 
   const phone = normalizePhone(body?.phone)
   if (phone && !isValidPhone(phone)) {
-    return { error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam (VD: 0912345678).' }
+    return {
+      error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam (VD: 0912345678).',
+    }
   }
 
   const date = body?.date
@@ -107,11 +120,14 @@ export function validateBookingInput(body: any): { error: string } | { data: Val
   const time = body?.time
   // Chỉ kiểm định dạng + quá khứ; slot có hợp lệ theo lịch làm việc ngày đó
   // (và còn chỗ hay không) do BookingsService.assertSlotAvailable kiểm với DB
-  if (!isValidTimeString(time)) return { error: 'Khung giờ không hợp lệ. Vui lòng chọn lại trên lịch.' }
+  if (!isValidTimeString(time))
+    return { error: 'Khung giờ không hợp lệ. Vui lòng chọn lại trên lịch.' }
   if (date === today && time <= nowTimeString())
     return { error: 'Khung giờ này đã qua. Vui lòng chọn khung giờ khác.' }
 
   const parsed = parseServicesList(body?.services)
   if ('error' in parsed) return parsed
-  return { data: { name, phone, date, time, services: parsed.services, totalPrice: parsed.totalPrice } }
+  return {
+    data: { name, phone, date, time, services: parsed.services, totalPrice: parsed.totalPrice },
+  }
 }

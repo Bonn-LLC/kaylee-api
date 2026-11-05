@@ -11,10 +11,10 @@ Tách ra từ backend Next.js App Router cũ của hai repo trên, giữ nguyên
 
 Mọi endpoint **mặc định yêu cầu admin** (guard toàn cục `ApiScopeGuard` đọc session từ cookie `kaylee_admin_session` — HMAC-SHA256 + `AUTH_SECRET`, TTL 7 ngày). API dành cho khách được mở bằng `@Public()`:
 
-| Decorator | Ý nghĩa | Endpoint |
-|---|---|---|
-| `@Public()` | API user/khách, không cần đăng nhập | `GET /api/services`, `GET /api/availability`, `POST /api/bookings`, `GET /api/bill/:token`, `POST /api/login`, `POST /api/logout` |
-| `@Admin()` | API quản trị (cũng là mặc định) | `GET/PATCH/DELETE /api/bookings…`, `POST /api/bookings/:id/share`, `GET/POST/PATCH/DELETE /api/catalog…`, `GET /api/stats`, `GET /api/auth/me` |
+| Decorator   | Ý nghĩa                             | Endpoint                                                                                                                                       |
+| ----------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@Public()` | API user/khách, không cần đăng nhập | `GET /api/services`, `GET /api/availability`, `POST /api/bookings`, `GET /api/bill/:token`, `POST /api/login`, `POST /api/logout`              |
+| `@Admin()`  | API quản trị (cũng là mặc định)     | `GET/PATCH/DELETE /api/bookings…`, `POST /api/bookings/:id/share`, `GET/POST/PATCH/DELETE /api/catalog…`, `GET /api/stats`, `GET /api/auth/me` |
 
 `POST /api/bookings` dùng chung cho cả hai: có session admin → tạo lịch `WALKIN` (được bỏ trống SĐT, cho phép note/status); không có session → tạo lịch `ONLINE` (bắt buộc SĐT, status luôn `PENDING`).
 

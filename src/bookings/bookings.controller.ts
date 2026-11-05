@@ -39,7 +39,18 @@ export class BookingsController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return this.bookingsService.list({ date, status, q, staffId, dateFrom, dateTo, sort, service, page, pageSize })
+    return this.bookingsService.list({
+      date,
+      status,
+      q,
+      staffId,
+      dateFrom,
+      dateTo,
+      sort,
+      service,
+      page,
+      pageSize,
+    })
   }
 
   /** @Admin — gợi ý lọc cho trang đơn hàng */

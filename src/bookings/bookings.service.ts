@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common'
 import { randomUUID } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
-import { parsePriceVnd, parseServicesList, todayDateString, validateBookingInput } from '../common/utils/booking.util'
+import {
+  parsePriceVnd,
+  parseServicesList,
+  todayDateString,
+  validateBookingInput,
+} from '../common/utils/booking.util'
 import { ScheduleService } from '../schedule/schedule.service'
 import type { SessionInfo } from '../auth/auth.service'
 
@@ -45,14 +50,20 @@ export class BookingsService {
   private async assertSlotAvailable(date: string, time: string) {
     const day = await this.scheduleService.getDayAvailability(date)
     if (day.closed) {
-      throw new ConflictException({ error: 'Ngày này salon không nhận lịch. Vui lòng chọn ngày khác.' })
+      throw new ConflictException({
+        error: 'Ngày này salon không nhận lịch. Vui lòng chọn ngày khác.',
+      })
     }
     const slot = day.slots.find((s) => s.time === time)
     if (!slot) {
-      throw new ConflictException({ error: 'Khung giờ này không nhận đặt. Vui lòng chọn khung giờ khác.' })
+      throw new ConflictException({
+        error: 'Khung giờ này không nhận đặt. Vui lòng chọn khung giờ khác.',
+      })
     }
     if (slot.remaining <= 0) {
-      throw new ConflictException({ error: 'Khung giờ này đã hết chỗ. Vui lòng chọn khung giờ khác.' })
+      throw new ConflictException({
+        error: 'Khung giờ này đã hết chỗ. Vui lòng chọn khung giờ khác.',
+      })
     }
   }
 
@@ -104,11 +115,21 @@ export class BookingsService {
   }
 
   private buildOrderBy(query: BookingListQuery) {
-    if (query.sort === 'price_desc') return [{ totalPrice: 'desc' as const }, { id: 'desc' as const }]
+    if (query.sort === 'price_desc')
+      return [{ totalPrice: 'desc' as const }, { id: 'desc' as const }]
     if (query.sort === 'price_asc') return [{ totalPrice: 'asc' as const }, { id: 'desc' as const }]
-    if (query.sort === 'newest') return [{ bookingDate: 'desc' as const }, { bookingTime: 'desc' as const }, { id: 'desc' as const }]
+    if (query.sort === 'newest')
+      return [
+        { bookingDate: 'desc' as const },
+        { bookingTime: 'desc' as const },
+        { id: 'desc' as const },
+      ]
     // Mặc định: ngày hẹn + giờ sớm nhất lên đầu (lịch sắp diễn ra trước)
-    return [{ bookingDate: 'asc' as const }, { bookingTime: 'asc' as const }, { id: 'asc' as const }]
+    return [
+      { bookingDate: 'asc' as const },
+      { bookingTime: 'asc' as const },
+      { id: 'asc' as const },
+    ]
   }
 
   /** Thống kê theo bộ lọc: giữ nguyên shape cũ (total/pending/confirmed/...) cho dashboard */
@@ -141,7 +162,10 @@ export class BookingsService {
     const stats = await this.buildStats(where)
 
     const page = /^\d+$/.test(query.page ?? '') ? Math.max(1, Number(query.page)) : null
-    const pageSize = Math.min(100, Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 20))
+    const pageSize = Math.min(
+      100,
+      Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 20),
+    )
 
     const bookings = await this.prisma.booking.findMany({
       where,
@@ -211,7 +235,11 @@ export class BookingsService {
    * WALKIN, luôn tự động "Đã xác nhận"; staff tạo thì tự gán lịch cho mình.
    * Endpoint riêng để không bao giờ nhận nhầm session cookie từ trang public.
    */
-  async createWalkin(body: any, admin: { username: string } | null, staffSession: { username: string } | null) {
+  async createWalkin(
+    body: any,
+    admin: { username: string } | null,
+    staffSession: { username: string } | null,
+  ) {
     const result = validateBookingInput(body)
     if ('error' in result) {
       throw new HttpException({ error: result.error }, HttpStatus.BAD_REQUEST)
@@ -224,7 +252,9 @@ export class BookingsService {
 
     let staffId: number | null = null
     if (staffSession) {
-      const staff = await this.prisma.staff.findUnique({ where: { username: staffSession.username } })
+      const staff = await this.prisma.staff.findUnique({
+        where: { username: staffSession.username },
+      })
       if (!staff || !staff.isActive) {
         throw new ForbiddenException({ error: 'Tài khoản staff không khả dụng.' })
       }
@@ -270,7 +300,10 @@ export class BookingsService {
       if (existing.staffId === null) {
         throw new ForbiddenException({ error: 'Bạn chưa nhận lịch này.' })
       }
-      const me = await this.prisma.staff.findUnique({ where: { username: session.username }, select: { id: true } })
+      const me = await this.prisma.staff.findUnique({
+        where: { username: session.username },
+        select: { id: true },
+      })
       if (!me || existing.staffId !== me.id) {
         throw new ForbiddenException({ error: 'Lịch này không phải của bạn.' })
       }
@@ -278,7 +311,9 @@ export class BookingsService {
         throw new ForbiddenException({ error: 'Staff chỉ được đánh dấu hoàn thành lịch của mình.' })
       }
       if (existing.status !== 'CONFIRMED') {
-        throw new ConflictException({ error: 'Lịch này chưa được admin xác nhận — không thể đánh dấu hoàn thành.' })
+        throw new ConflictException({
+          error: 'Lịch này chưa được admin xác nhận — không thể đánh dấu hoàn thành.',
+        })
       }
       const booking = await this.prisma.booking.update({
         where: { id },
@@ -295,11 +330,23 @@ export class BookingsService {
       }
       // Chỉ lịch đã xác nhận mới được hoàn thành — chặn luôn đường PENDING → COMPLETED
       if (body.status === 'COMPLETED' && existing.status !== 'CONFIRMED') {
-        throw new HttpException({ error: 'Lịch chưa được xác nhận — không thể đánh dấu hoàn thành. Vui lòng xác nhận lịch trước.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          {
+            error:
+              'Lịch chưa được xác nhận — không thể đánh dấu hoàn thành. Vui lòng xác nhận lịch trước.',
+          },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       // Đơn phải được giao cho nhân viên rồi mới được hoàn thành
       if (body.status === 'COMPLETED' && existing.staffId === null) {
-        throw new HttpException({ error: 'Đơn chưa được giao cho nhân viên nào — hãy gán nhân viên phụ trách trước khi hoàn thành.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          {
+            error:
+              'Đơn chưa được giao cho nhân viên nào — hãy gán nhân viên phụ trách trước khi hoàn thành.',
+          },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       if (body.status === 'CANCELLED' && existing.status !== 'CANCELLED') {
         const cancelReason =
@@ -332,16 +379,26 @@ export class BookingsService {
         if (!Number.isInteger(staffId)) {
           throw new HttpException({ error: 'Nhân viên không hợp lệ.' }, HttpStatus.BAD_REQUEST)
         }
-        const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { isActive: true } })
+        const staff = await this.prisma.staff.findUnique({
+          where: { id: staffId },
+          select: { isActive: true },
+        })
         if (!staff || !staff.isActive) {
-          throw new HttpException({ error: 'Nhân viên không tồn tại hoặc đã bị khóa.' }, HttpStatus.BAD_REQUEST)
+          throw new HttpException(
+            { error: 'Nhân viên không tồn tại hoặc đã bị khóa.' },
+            HttpStatus.BAD_REQUEST,
+          )
         }
         if (existing.staffId !== staffId) data.claimedAt = new Date()
         data.staffId = staffId
       }
     }
 
-    const booking = await this.prisma.booking.update({ where: { id }, data, include: BOOKING_INCLUDE })
+    const booking = await this.prisma.booking.update({
+      where: { id },
+      data,
+      include: BOOKING_INCLUDE,
+    })
     return { ok: true, booking: this.serialize(booking) }
   }
 
@@ -356,22 +413,33 @@ export class BookingsService {
 
     // Khóa trạng thái kiểm TRƯỚC quyền: đơn COMPLETED/CANCELLED thì ai cũng không sửa được
     if (existing.status === 'COMPLETED') {
-      throw new HttpException({ error: 'Đơn đã hoàn thành — không thể đổi dịch vụ.' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Đơn đã hoàn thành — không thể đổi dịch vụ.' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
     if (existing.status === 'CANCELLED') {
-      throw new HttpException({ error: 'Đơn đã bị hủy — không thể đổi dịch vụ.' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Đơn đã bị hủy — không thể đổi dịch vụ.' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
 
     if (session?.role === 'staff') {
       if (existing.staffId === null) {
         throw new ForbiddenException({ error: 'Bạn chưa nhận lịch này.' })
       }
-      const me = await this.prisma.staff.findUnique({ where: { username: session.username }, select: { id: true } })
+      const me = await this.prisma.staff.findUnique({
+        where: { username: session.username },
+        select: { id: true },
+      })
       if (!me || existing.staffId !== me.id) {
         throw new ForbiddenException({ error: 'Lịch này không phải của bạn.' })
       }
       if (existing.status !== 'CONFIRMED') {
-        throw new ConflictException({ error: 'Lịch này chưa được admin xác nhận — không thể đổi dịch vụ.' })
+        throw new ConflictException({
+          error: 'Lịch này chưa được admin xác nhận — không thể đổi dịch vụ.',
+        })
       }
     }
 
@@ -436,7 +504,10 @@ export class BookingsService {
       OR: [{ staffId: null }, { staffId: { not: me.id } }],
     }
     const page = /^\d+$/.test(query.page ?? '') ? Math.max(1, Number(query.page)) : 1
-    const pageSize = Math.min(100, Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 50))
+    const pageSize = Math.min(
+      100,
+      Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 50),
+    )
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.booking.findMany({
         where,
@@ -462,7 +533,10 @@ export class BookingsService {
     const booking = await this.prisma.booking.findUnique({ where: { id } })
     if (!booking) throw new NotFoundException({ error: 'Không tìm thấy lịch hẹn.' })
     if (booking.status === 'PENDING') {
-      throw new HttpException({ error: 'Lịch này chưa được admin xác nhận.' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Lịch này chưa được admin xác nhận.' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
     if (booking.status === 'CANCELLED') {
       throw new HttpException({ error: 'Lịch này đã bị hủy.' }, HttpStatus.BAD_REQUEST)
@@ -493,7 +567,10 @@ export class BookingsService {
       throw new ForbiddenException({ error: 'Lịch này không phải của bạn.' })
     }
     if (booking.status === 'COMPLETED') {
-      throw new HttpException({ error: 'Lịch đã hoàn thành, không thể trả.' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Lịch đã hoàn thành, không thể trả.' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
     const updated = await this.prisma.booking.update({
       where: { id },
@@ -504,14 +581,20 @@ export class BookingsService {
   }
 
   /** @Staff — lịch của chính mình, phân trang; status = 'upcoming' → PENDING/CONFIRMED, giá trị khác/không gửi → mọi trạng thái; date = đúng ngày hẹn */
-  async mine(query: { status?: string; date?: string; page?: string; pageSize?: string }, staffUsername: string) {
+  async mine(
+    query: { status?: string; date?: string; page?: string; pageSize?: string },
+    staffUsername: string,
+  ) {
     const me = await this.requireActiveStaff(staffUsername)
     const where: any = { staffId: me.id }
     if (query.status === 'upcoming') where.status = { in: ['PENDING', 'CONFIRMED'] }
     else if (query.status && STATUS_VALUES.includes(query.status)) where.status = query.status
     if (/^\d{4}-\d{2}-\d{2}$/.test(query.date ?? '')) where.bookingDate = query.date
     const page = /^\d+$/.test(query.page ?? '') ? Math.max(1, Number(query.page)) : 1
-    const pageSize = Math.min(100, Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 10))
+    const pageSize = Math.min(
+      100,
+      Math.max(1, /^\d+$/.test(query.pageSize ?? '') ? Number(query.pageSize) : 10),
+    )
     const orderBy =
       where.status === 'COMPLETED'
         ? [{ completedAt: 'desc' as const }, { id: 'desc' as const }]

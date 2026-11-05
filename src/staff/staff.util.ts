@@ -26,7 +26,10 @@ export function buildBaseUsername(name: string, dob: string): string {
     .filter(Boolean)
   if (words.length === 0) return `staff${year}`
   const given = words[words.length - 1]
-  const initials = words.slice(0, -1).map((word) => word[0]).join('')
+  const initials = words
+    .slice(0, -1)
+    .map((word) => word[0])
+    .join('')
   const base = `${given}${initials}${year}`
   return base || `staff${year}`
 }
@@ -37,7 +40,9 @@ export function nextUsernameCandidate(base: string, attempt: number): string {
   return `${base}${suffix}`
 }
 
-export function validateStaffInput(body: any):
+export function validateStaffInput(
+  body: any,
+):
   | { error: string }
   | { data: { name: string; dob: string; phone: string | null; photoUrl: string | null } } {
   const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : ''
@@ -53,7 +58,9 @@ export function validateStaffInput(body: any):
 
   const phone = normalizePhone(body?.phone)
   if (phone && !isValidPhone(phone)) {
-    return { error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam (VD: 0912345678).' }
+    return {
+      error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam (VD: 0912345678).',
+    }
   }
 
   const photoUrl = typeof body?.photoUrl === 'string' ? body.photoUrl.trim() : ''

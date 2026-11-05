@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common'
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import type { Request } from 'express'
 import { AuthService, SESSION_COOKIE } from '../../auth/auth.service'
@@ -52,7 +58,9 @@ export class ApiScopeGuard implements CanActivate {
     if (isPublic) return true
 
     if (!session) {
-      throw new UnauthorizedException({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' })
+      throw new UnauthorizedException({
+        error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      })
     }
     if (session.role === 'staff' && !staffAllowed) {
       throw new ForbiddenException({ error: 'Tài khoản staff không có quyền truy cập.' })
