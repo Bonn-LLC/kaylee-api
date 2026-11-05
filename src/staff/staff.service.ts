@@ -1,7 +1,18 @@
-import { ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { hashSync } from 'bcryptjs'
 import { PrismaService } from '../prisma/prisma.service'
-import { DEFAULT_STAFF_PASSWORD, buildBaseUsername, nextUsernameCandidate, validateStaffInput } from './staff.util'
+import {
+  DEFAULT_STAFF_PASSWORD,
+  buildBaseUsername,
+  nextUsernameCandidate,
+  validateStaffInput,
+} from './staff.util'
 
 @Injectable()
 export class StaffService {
@@ -32,7 +43,10 @@ export class StaffService {
     const base = buildBaseUsername(data.name, data.dob)
     let username = base
     for (let attempt = 0; attempt < 25; attempt++) {
-      const exists = await this.prisma.staff.findUnique({ where: { username }, select: { id: true } })
+      const exists = await this.prisma.staff.findUnique({
+        where: { username },
+        select: { id: true },
+      })
       if (!exists) break
       username = nextUsernameCandidate(base, attempt + 1)
     }
@@ -55,7 +69,9 @@ export class StaffService {
 
   /** @Admin — danh sách staff kèm số lịch đã nhận / đã hoàn thành */
   async list() {
-    const staff = await this.prisma.staff.findMany({ orderBy: [{ isActive: 'desc' }, { id: 'asc' }] })
+    const staff = await this.prisma.staff.findMany({
+      orderBy: [{ isActive: 'desc' }, { id: 'asc' }],
+    })
     const claimed = await this.prisma.booking.groupBy({
       by: ['staffId'],
       _count: { _all: true },
@@ -70,7 +86,10 @@ export class StaffService {
     const completedMap = new Map(completed.map((row) => [row.staffId, row._count._all]))
     return {
       staff: staff.map((s) =>
-        this.serialize(s, { claimed: claimedMap.get(s.id) ?? 0, completed: completedMap.get(s.id) ?? 0 }),
+        this.serialize(s, {
+          claimed: claimedMap.get(s.id) ?? 0,
+          completed: completedMap.get(s.id) ?? 0,
+        }),
       ),
     }
   }
@@ -81,7 +100,12 @@ export class StaffService {
     if (!existing) throw new NotFoundException({ error: 'Không tìm thấy nhân viên.' })
 
     const data: any = {}
-    if (body?.name !== undefined || body?.dob !== undefined || body?.phone !== undefined || body?.photoUrl !== undefined) {
+    if (
+      body?.name !== undefined ||
+      body?.dob !== undefined ||
+      body?.phone !== undefined ||
+      body?.photoUrl !== undefined
+    ) {
       const result = validateStaffInput({
         name: body?.name ?? existing.name,
         dob: body?.dob ?? existing.dob,
@@ -100,7 +124,10 @@ export class StaffService {
     }
     if (body?.isActive !== undefined) {
       if (typeof body.isActive !== 'boolean') {
-        throw new HttpException({ error: 'Trạng thái hoạt động không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Trạng thái hoạt động không hợp lệ.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       data.isActive = body.isActive
     }
@@ -120,4 +147,3 @@ export class StaffService {
     return { ok: true }
   }
 }
-

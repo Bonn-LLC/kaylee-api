@@ -1,7 +1,19 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
-import { isValidDateString, isValidTimeString, nowTimeString, todayDateString } from '../common/utils/booking.util'
-import { buildSlots, isStartBeforeEnd, minutesToTime, timeToMinutes, ShiftInterval, weekdayOf } from './schedule.util'
+import {
+  isValidDateString,
+  isValidTimeString,
+  nowTimeString,
+  todayDateString,
+} from '../common/utils/booking.util'
+import {
+  buildSlots,
+  isStartBeforeEnd,
+  minutesToTime,
+  timeToMinutes,
+  ShiftInterval,
+  weekdayOf,
+} from './schedule.util'
 
 const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED'] as const
 
@@ -18,7 +30,10 @@ export type DayAvailability = {
 type ScheduleContext = {
   slotMinutes: number
   breakTimes: string[]
-  daySchedules: Map<string, { isClosed: boolean; slotMinutes: number | null; blockedTimes: string[] }>
+  daySchedules: Map<
+    string,
+    { isClosed: boolean; slotMinutes: number | null; blockedTimes: string[] }
+  >
   staff: { id: number; name: string }[]
   overridesByDate: Map<string, Map<number, ShiftInterval[]>>
   dayOffsByDate: Map<string, Set<number>>
@@ -30,22 +45,36 @@ const SLOT_MINUTES_MIN = 15
 const SLOT_MINUTES_MAX = 240
 
 function parseSlotMinutes(value: unknown, fieldLabel: string) {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < SLOT_MINUTES_MIN || value > SLOT_MINUTES_MAX) {
-    throw new HttpException({ error: `${fieldLabel} phải từ ${SLOT_MINUTES_MIN} đến ${SLOT_MINUTES_MAX} phút.` }, HttpStatus.BAD_REQUEST)
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < SLOT_MINUTES_MIN ||
+    value > SLOT_MINUTES_MAX
+  ) {
+    throw new HttpException(
+      { error: `${fieldLabel} phải từ ${SLOT_MINUTES_MIN} đến ${SLOT_MINUTES_MAX} phút.` },
+      HttpStatus.BAD_REQUEST,
+    )
   }
   return value
 }
 
 function parseTime(value: unknown, fieldLabel: string) {
   if (!isValidTimeString(value)) {
-    throw new HttpException({ error: `${fieldLabel} không hợp lệ (định dạng HH:MM).` }, HttpStatus.BAD_REQUEST)
+    throw new HttpException(
+      { error: `${fieldLabel} không hợp lệ (định dạng HH:MM).` },
+      HttpStatus.BAD_REQUEST,
+    )
   }
   return value as string
 }
 
 function parseDate(value: unknown) {
   if (!isValidDateString(value)) {
-    throw new HttpException({ error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD).' }, HttpStatus.BAD_REQUEST)
+    throw new HttpException(
+      { error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD).' },
+      HttpStatus.BAD_REQUEST,
+    )
   }
   return value as string
 }
@@ -55,11 +84,17 @@ function parseBreakTimes(value: unknown): string[] {
   const parsed: string[] = []
   for (const item of value) {
     if (typeof item !== 'string' || !/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(item)) {
-      throw new HttpException({ error: 'Khoảng nghỉ không hợp lệ (định dạng HH:MM-HH:MM).' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Khoảng nghỉ không hợp lệ (định dạng HH:MM-HH:MM).' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
     const [start, end] = item.split('-')
     if (!isStartBeforeEnd(start, end)) {
-      throw new HttpException({ error: 'Giờ kết thúc nghỉ phải sau giờ bắt đầu.' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Giờ kết thúc nghỉ phải sau giờ bắt đầu.' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
     parsed.push(item)
   }
@@ -103,7 +138,14 @@ export class ScheduleService {
     const today = todayDateString()
 
     const context = await this.loadContext(startDate, endDate)
-    const days: Record<string, { closed: boolean; remaining: number; slots: { time: string; capacity: number; remaining: number }[] }> = {}
+    const days: Record<
+      string,
+      {
+        closed: boolean
+        remaining: number
+        slots: { time: string; capacity: number; remaining: number }[]
+      }
+    > = {}
     for (let day = 1; day <= daysInMonth; day++) {
       const date = `${month}-${String(day).padStart(2, '0')}`
       if (date < today) continue
@@ -124,7 +166,10 @@ export class ScheduleService {
     const { closed, shifts } = this.computeDay(date, context)
     let meStaffId: number | null = null
     if (meUsername) {
-      const me = await this.prisma.staff.findUnique({ where: { username: meUsername }, select: { id: true } })
+      const me = await this.prisma.staff.findUnique({
+        where: { username: meUsername },
+        select: { id: true },
+      })
       meStaffId = me?.id ?? null
     }
     return {
@@ -136,20 +181,30 @@ export class ScheduleService {
 
   /** Nạp 1 lần toàn bộ dữ liệu cần thiết để tính lịch trong khoảng [start, end] */
   private async loadContext(start: string, end: string): Promise<ScheduleContext> {
-    const [setting, staffRows, daySchedules, shiftRows, dayOffRows, templateRows, bookings] = await Promise.all([
-      this.getSetting(),
-      this.prisma.staff.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { id: 'asc' } }),
-      this.prisma.daySchedule.findMany({ where: { date: { gte: start, lte: end } } }),
-      this.prisma.staffShift.findMany({ where: { date: { gte: start, lte: end } } }),
-      this.prisma.staffDayOff.findMany({ where: { date: { gte: start, lte: end } } }),
-      this.prisma.staffShiftTemplate.findMany(),
-      this.prisma.booking.findMany({
-        where: { bookingDate: { gte: start, lte: end }, status: { in: [...ACTIVE_STATUSES] } },
-        select: { bookingDate: true, bookingTime: true },
-      }),
-    ])
+    const [setting, staffRows, daySchedules, shiftRows, dayOffRows, templateRows, bookings] =
+      await Promise.all([
+        this.getSetting(),
+        this.prisma.staff.findMany({
+          where: { isActive: true },
+          select: { id: true, name: true },
+          orderBy: { id: 'asc' },
+        }),
+        this.prisma.daySchedule.findMany({ where: { date: { gte: start, lte: end } } }),
+        this.prisma.staffShift.findMany({ where: { date: { gte: start, lte: end } } }),
+        this.prisma.staffDayOff.findMany({ where: { date: { gte: start, lte: end } } }),
+        this.prisma.staffShiftTemplate.findMany(),
+        this.prisma.booking.findMany({
+          where: { bookingDate: { gte: start, lte: end }, status: { in: [...ACTIVE_STATUSES] } },
+          select: { bookingDate: true, bookingTime: true },
+        }),
+      ])
 
-    const dayScheduleMap = new Map(daySchedules.map((d) => [d.date, { isClosed: d.isClosed, slotMinutes: d.slotMinutes, blockedTimes: d.blockedTimes }]))
+    const dayScheduleMap = new Map(
+      daySchedules.map((d) => [
+        d.date,
+        { isClosed: d.isClosed, slotMinutes: d.slotMinutes, blockedTimes: d.blockedTimes },
+      ]),
+    )
     const overridesByDate = new Map<string, Map<number, ShiftInterval[]>>()
     for (const row of shiftRows) {
       let byStaff = overridesByDate.get(row.date)
@@ -213,11 +268,18 @@ export class ScheduleService {
     const shifts = context.staff
       .map((staff) => {
         const intervals =
-          overrides?.get(staff.id) ?? (dayOffs?.has(staff.id) ? [] : templates?.get(staff.id) ?? [])
-        return intervals.map((interval) => ({ staffId: staff.id, staffName: staff.name, ...interval }))
+          overrides?.get(staff.id) ??
+          (dayOffs?.has(staff.id) ? [] : (templates?.get(staff.id) ?? []))
+        return intervals.map((interval) => ({
+          staffId: staff.id,
+          staffName: staff.name,
+          ...interval,
+        }))
       })
       .flat()
-      .sort((a, b) => a.startTime.localeCompare(b.startTime) || a.staffName.localeCompare(b.staffName))
+      .sort(
+        (a, b) => a.startTime.localeCompare(b.startTime) || a.staffName.localeCompare(b.staffName),
+      )
 
     const blocked = new Set(daySchedule?.blockedTimes ?? [])
     // Khoảng nghỉ cố định: slot bị loại nếu giao với bất kỳ khoảng nào (VD nghỉ trưa 12:00-14:00 chặn cả slot 12:00 và 13:00)
@@ -235,7 +297,12 @@ export class ScheduleService {
       .filter((slot) => !nowTime || slot.time > nowTime)
       .map((slot) => {
         const booked = bookedByTime?.get(slot.time) ?? 0
-        return { time: slot.time, capacity: slot.capacity, booked, remaining: Math.max(0, slot.capacity - booked) }
+        return {
+          time: slot.time,
+          capacity: slot.capacity,
+          booked,
+          remaining: Math.max(0, slot.capacity - booked),
+        }
       })
 
     return { closed: false, slotMinutes, slots, shifts }
@@ -278,19 +345,29 @@ export class ScheduleService {
    */
   async putTemplates(body: any, staffIdParam?: string) {
     const raw = Array.isArray(body?.templates) ? body.templates : null
-    if (!raw) throw new HttpException({ error: 'Danh sách lịch tuần không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+    if (!raw)
+      throw new HttpException(
+        { error: 'Danh sách lịch tuần không hợp lệ.' },
+        HttpStatus.BAD_REQUEST,
+      )
 
     const parsed = []
     for (const item of raw) {
       const staffId = typeof item?.staffId === 'number' ? item.staffId : Number(item?.staffId)
       const weekday = typeof item?.weekday === 'number' ? item.weekday : Number(item?.weekday)
       if (!Number.isInteger(staffId) || !Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
-        throw new HttpException({ error: 'Nhân viên hoặc thứ trong tuần không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Nhân viên hoặc thứ trong tuần không hợp lệ.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       const startTime = parseTime(item?.startTime, 'Giờ bắt đầu')
       const endTime = parseTime(item?.endTime, 'Giờ kết thúc')
       if (!isStartBeforeEnd(startTime, endTime)) {
-        throw new HttpException({ error: 'Giờ kết thúc phải sau giờ bắt đầu.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Giờ kết thúc phải sau giờ bắt đầu.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       parsed.push({ staffId, weekday, startTime, endTime })
     }
@@ -302,18 +379,26 @@ export class ScheduleService {
         throw new HttpException({ error: 'Nhân viên không hợp lệ.' }, HttpStatus.BAD_REQUEST)
       }
       if (parsed.some((t) => t.staffId !== scopeStaffId)) {
-        throw new HttpException({ error: 'Danh sách lịch tuần phải thuộc về nhân viên đang chọn.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Danh sách lịch tuần phải thuộc về nhân viên đang chọn.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
     }
 
     const staffIds = new Set(scopeStaffId !== null ? [scopeStaffId] : parsed.map((t) => t.staffId))
     for (const staffId of staffIds) {
-      const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true } })
+      const staff = await this.prisma.staff.findUnique({
+        where: { id: staffId },
+        select: { id: true },
+      })
       if (!staff) throw new NotFoundException({ error: 'Nhân viên không tồn tại.' })
     }
 
     await this.prisma.$transaction([
-      this.prisma.staffShiftTemplate.deleteMany({ where: scopeStaffId !== null ? { staffId: scopeStaffId } : {} }),
+      this.prisma.staffShiftTemplate.deleteMany({
+        where: scopeStaffId !== null ? { staffId: scopeStaffId } : {},
+      }),
       ...parsed.map((t) => this.prisma.staffShiftTemplate.create({ data: t })),
     ])
     return this.getTemplates()
@@ -327,21 +412,36 @@ export class ScheduleService {
       this.prisma.daySchedule.findUnique({ where: { date: validDate } }),
       this.prisma.staffShift.findMany({ where: { date: validDate } }),
       this.prisma.staffDayOff.findMany({ where: { date: validDate } }),
-      this.prisma.staffShiftTemplate.findMany({ where: { weekday: weekdayOf(validDate) }, include: { staff: { select: { name: true } } } }),
+      this.prisma.staffShiftTemplate.findMany({
+        where: { weekday: weekdayOf(validDate) },
+        include: { staff: { select: { name: true } } },
+      }),
     ])
 
-    const overrideShifts = await this.withNames(shiftRows.map((r) => ({ staffId: r.staffId, startTime: r.startTime, endTime: r.endTime })))
-    const templateShifts = await this.withNames(templateRows.map((t) => ({ staffId: t.staffId, startTime: t.startTime, endTime: t.endTime })))
+    const overrideShifts = await this.withNames(
+      shiftRows.map((r) => ({ staffId: r.staffId, startTime: r.startTime, endTime: r.endTime })),
+    )
+    const templateShifts = await this.withNames(
+      templateRows.map((t) => ({ staffId: t.staffId, startTime: t.startTime, endTime: t.endTime })),
+    )
 
     return {
       date: validDate,
       weekday: weekdayOf(validDate),
       hasOverride: daySchedule !== null || shiftRows.length > 0 || dayOffRows.length > 0,
       daySchedule: daySchedule
-        ? { isClosed: daySchedule.isClosed, slotMinutes: daySchedule.slotMinutes, blockedTimes: daySchedule.blockedTimes }
+        ? {
+            isClosed: daySchedule.isClosed,
+            slotMinutes: daySchedule.slotMinutes,
+            blockedTimes: daySchedule.blockedTimes,
+          }
         : null,
-      templateShifts: templateShifts.sort((a, b) => a.staffId - b.staffId || a.startTime.localeCompare(b.startTime)),
-      overrideShifts: overrideShifts.sort((a, b) => a.staffId - b.staffId || a.startTime.localeCompare(b.startTime)),
+      templateShifts: templateShifts.sort(
+        (a, b) => a.staffId - b.staffId || a.startTime.localeCompare(b.startTime),
+      ),
+      overrideShifts: overrideShifts.sort(
+        (a, b) => a.staffId - b.staffId || a.startTime.localeCompare(b.startTime),
+      ),
       effective: {
         closed: availability.closed,
         slotMinutes: availability.slotMinutes,
@@ -351,14 +451,21 @@ export class ScheduleService {
     }
   }
 
-  private async withNames(rows: { staffId: number; startTime: string; endTime: string }[]): Promise<RosterShift[]> {
+  private async withNames(
+    rows: { staffId: number; startTime: string; endTime: string }[],
+  ): Promise<RosterShift[]> {
     if (rows.length === 0) return []
     const staffRows = await this.prisma.staff.findMany({
       where: { id: { in: [...new Set(rows.map((r) => r.staffId))] } },
       select: { id: true, name: true },
     })
     const names = new Map(staffRows.map((s) => [s.id, s.name]))
-    return rows.map((row) => ({ staffId: row.staffId, staffName: names.get(row.staffId) ?? `#${row.staffId}`, startTime: row.startTime, endTime: row.endTime }))
+    return rows.map((row) => ({
+      staffId: row.staffId,
+      staffName: names.get(row.staffId) ?? `#${row.staffId}`,
+      startTime: row.startTime,
+      endTime: row.endTime,
+    }))
   }
 
   /**
@@ -370,28 +477,41 @@ export class ScheduleService {
     const validDate = parseDate(date)
     const isClosed = body?.isClosed === true
     const slotMinutes =
-      body?.slotMinutes === null || body?.slotMinutes === undefined ? null : parseSlotMinutes(body.slotMinutes, 'Bước slot')
+      body?.slotMinutes === null || body?.slotMinutes === undefined
+        ? null
+        : parseSlotMinutes(body.slotMinutes, 'Bước slot')
 
     const rawBlocked: unknown[] = Array.isArray(body?.blockedTimes) ? body.blockedTimes : []
-    const blockedTimes: string[] = [...new Set(rawBlocked.map((time) => parseTime(time, 'Khung giờ bị chặn')))].sort()
+    const blockedTimes: string[] = [
+      ...new Set(rawBlocked.map((time) => parseTime(time, 'Khung giờ bị chặn'))),
+    ].sort()
 
     const rawShifts = Array.isArray(body?.shifts) ? body.shifts : []
     const shifts = []
     for (const item of rawShifts) {
       const staffId = typeof item?.staffId === 'number' ? item.staffId : Number(item?.staffId)
       if (!Number.isInteger(staffId)) {
-        throw new HttpException({ error: 'Nhân viên trong ca làm không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Nhân viên trong ca làm không hợp lệ.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       const startTime = parseTime(item?.startTime, 'Giờ bắt đầu')
       const endTime = parseTime(item?.endTime, 'Giờ kết thúc')
       if (!isStartBeforeEnd(startTime, endTime)) {
-        throw new HttpException({ error: 'Giờ kết thúc phải sau giờ bắt đầu.' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Giờ kết thúc phải sau giờ bắt đầu.' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       shifts.push({ staffId, startTime, endTime })
     }
     const staffIds = [...new Set(shifts.map((s) => s.staffId))]
     for (const staffId of staffIds) {
-      const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true } })
+      const staff = await this.prisma.staff.findUnique({
+        where: { id: staffId },
+        select: { id: true },
+      })
       if (!staff) throw new NotFoundException({ error: 'Nhân viên không tồn tại.' })
     }
 
@@ -402,16 +522,24 @@ export class ScheduleService {
         create: { date: validDate, isClosed, slotMinutes, blockedTimes },
       })
       await tx.staffShift.deleteMany({ where: { date: validDate } })
-      if (shifts.length > 0) await tx.staffShift.createMany({ data: shifts.map((s) => ({ ...s, date: validDate })) })
+      if (shifts.length > 0)
+        await tx.staffShift.createMany({ data: shifts.map((s) => ({ ...s, date: validDate })) })
 
       // Nghỉ riêng: staff có lịch tuần đúng thứ đó nhưng admin không đưa vào shifts
       await tx.staffDayOff.deleteMany({ where: { date: validDate } })
       if (!isClosed) {
         const templateStaffIds = new Set(
-          (await tx.staffShiftTemplate.findMany({ where: { weekday: weekdayOf(validDate) }, select: { staffId: true } })).map((t) => t.staffId),
+          (
+            await tx.staffShiftTemplate.findMany({
+              where: { weekday: weekdayOf(validDate) },
+              select: { staffId: true },
+            })
+          ).map((t) => t.staffId),
         )
         const shiftStaffIds = new Set(shifts.map((s) => s.staffId))
-        const dayOffs = [...templateStaffIds].filter((staffId) => !shiftStaffIds.has(staffId)).map((staffId) => ({ staffId, date: validDate }))
+        const dayOffs = [...templateStaffIds]
+          .filter((staffId) => !shiftStaffIds.has(staffId))
+          .map((staffId) => ({ staffId, date: validDate }))
         if (dayOffs.length > 0) await tx.staffDayOff.createMany({ data: dayOffs })
       }
     })

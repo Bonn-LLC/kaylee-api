@@ -29,7 +29,10 @@ export class UploadsController {
       limits: { fileSize: 6 * 1024 * 1024 },
       fileFilter: (_req, file, callback) => {
         if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-          callback(new BadRequestException({ error: 'Chỉ chấp nhận ảnh JPG, PNG hoặc WebP.' }), false)
+          callback(
+            new BadRequestException({ error: 'Chỉ chấp nhận ảnh JPG, PNG hoặc WebP.' }),
+            false,
+          )
           return
         }
         callback(null, true)

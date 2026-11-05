@@ -23,7 +23,8 @@ export class CatalogService {
   /** @Admin — tạo danh mục */
   async createCategory(body: any) {
     const name = validateCategoryName(body?.name)
-    if (!name) throw new HttpException({ error: 'Tên danh mục không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+    if (!name)
+      throw new HttpException({ error: 'Tên danh mục không hợp lệ.' }, HttpStatus.BAD_REQUEST)
     const count = await this.prisma.category.count()
     const category = await this.prisma.category.create({
       data: { name, sortOrder: count + 1 },
@@ -34,7 +35,8 @@ export class CatalogService {
   /** @Admin — đổi tên danh mục */
   async updateCategory(id: number, body: any) {
     const name = validateCategoryName(body?.name)
-    if (!name) throw new HttpException({ error: 'Tên danh mục không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+    if (!name)
+      throw new HttpException({ error: 'Tên danh mục không hợp lệ.' }, HttpStatus.BAD_REQUEST)
     const existing = await this.prisma.category.findUnique({ where: { id } })
     if (!existing) throw new NotFoundException({ error: 'Không tìm thấy danh mục.' })
     const category = await this.prisma.category.update({ where: { id }, data: { name } })
@@ -48,7 +50,10 @@ export class CatalogService {
     try {
       await this.prisma.category.delete({ where: { id } })
     } catch {
-      throw new HttpException({ error: 'Không thể xóa danh mục.' }, HttpStatus.INTERNAL_SERVER_ERROR)
+      throw new HttpException(
+        { error: 'Không thể xóa danh mục.' },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      )
     }
     return { ok: true }
   }
@@ -63,17 +68,19 @@ export class CatalogService {
     if (!category) throw new NotFoundException({ error: 'Không tìm thấy danh mục.' })
 
     const name = validateServiceName(body?.name)
-    if (!name) throw new HttpException({ error: 'Tên dịch vụ không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+    if (!name)
+      throw new HttpException({ error: 'Tên dịch vụ không hợp lệ.' }, HttpStatus.BAD_REQUEST)
     const price = validatePrice(body?.price)
     if (!price) {
-      throw new HttpException({ error: 'Giá dịch vụ không hợp lệ. Ví dụ: 400.000' }, HttpStatus.BAD_REQUEST)
+      throw new HttpException(
+        { error: 'Giá dịch vụ không hợp lệ. Ví dụ: 400.000' },
+        HttpStatus.BAD_REQUEST,
+      )
     }
 
     const count = await this.prisma.service.count({ where: { categoryId } })
     const image =
-      typeof body?.image === 'string' && body.image.trim()
-        ? body.image.trim().slice(0, 500)
-        : null
+      typeof body?.image === 'string' && body.image.trim() ? body.image.trim().slice(0, 500) : null
     const service = await this.prisma.service.create({
       data: {
         categoryId,
@@ -103,28 +110,31 @@ export class CatalogService {
     }
     if (body?.name !== undefined) {
       const name = validateServiceName(body.name)
-      if (!name) throw new HttpException({ error: 'Tên dịch vụ không hợp lệ.' }, HttpStatus.BAD_REQUEST)
+      if (!name)
+        throw new HttpException({ error: 'Tên dịch vụ không hợp lệ.' }, HttpStatus.BAD_REQUEST)
       data.name = name
     }
     if (body?.price !== undefined) {
       const price = validatePrice(body.price)
       if (!price) {
-        throw new HttpException({ error: 'Giá dịch vụ không hợp lệ. Ví dụ: 400.000' }, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          { error: 'Giá dịch vụ không hợp lệ. Ví dụ: 400.000' },
+          HttpStatus.BAD_REQUEST,
+        )
       }
       data.price = price
     }
     if (body?.image !== undefined) {
       data.image =
-        typeof body.image === 'string' && body.image.trim()
-          ? body.image.trim().slice(0, 500)
-          : null
+        typeof body.image === 'string' && body.image.trim() ? body.image.trim().slice(0, 500) : null
     }
 
     try {
       const service = await this.prisma.service.update({ where: { id }, data })
       return { ok: true, service }
     } catch (error) {
-      if (isPrismaError(error, 'P2025')) throw new NotFoundException({ error: 'Không tìm thấy dịch vụ.' })
+      if (isPrismaError(error, 'P2025'))
+        throw new NotFoundException({ error: 'Không tìm thấy dịch vụ.' })
       throw error
     }
   }

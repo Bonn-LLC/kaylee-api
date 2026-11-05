@@ -14,14 +14,20 @@
   },
   "description": "Backend API (NestJS + Prisma + PostgreSQL) cho Kaylee Beauty Studio — phục vụ cả admin dashboard và website đặt lịch.",
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "@nestjs/cli": "^11.0.7",
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "prettier": "3.9.10",
     "prisma": "^6.19.3",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "typescript-eslint": "8.72.1"
   },
   "license": "UNLICENSED",
   "name": "kaylee-api",
@@ -36,7 +42,11 @@
     "postinstall": "prisma generate",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main"
+    "start:prod": "node dist/main",
+    "pretty": "prettier --write .",
+    "pretty:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
   },
   "version": "1.0.0",
   "allowScripts": {

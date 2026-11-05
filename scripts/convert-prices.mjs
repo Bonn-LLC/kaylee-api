@@ -42,7 +42,9 @@ try {
     }
   }
 
-  console.log(`Đã đổi giá: ${serviceCount}/${services.length} dịch vụ, ${bookingCount}/${bookings.length} booking (snapshot).`)
+  console.log(
+    `Đã đổi giá: ${serviceCount}/${services.length} dịch vụ, ${bookingCount}/${bookings.length} booking (snapshot).`,
+  )
 } finally {
   await prisma.$disconnect()
 }
