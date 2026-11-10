@@ -1,5 +1,5 @@
 # Stage 1: Build dependencies
-FROM node:20-slim AS deps
+FROM node:24-slim AS deps
 WORKDIR /app
 
 # OpenSSL cần thiết cho Prisma client sinh binary
@@ -12,7 +12,7 @@ COPY prisma ./prisma/
 RUN npm ci
 
 # Stage 2: Build source
-FROM node:20-slim as builder
+FROM node:24-slim as builder
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
@@ -25,7 +25,7 @@ RUN npx prisma generate
 RUN npm run build
 
 # Stage 3: Run source
-FROM node:20-slim as runner
+FROM node:24-slim as runner
 WORKDIR /app
 
 # Cài openssl ở runner để Prisma kết nối database
