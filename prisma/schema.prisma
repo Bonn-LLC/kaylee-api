@@ -41,7 +41,7 @@ model Staff {
   shifts         StaffShift[]
   dayOffs        StaffDayOff[]
 
-  @@map("staffs")
+  @@map("Staffs")
 }
 
 model Booking {
@@ -74,7 +74,7 @@ model Category {
   sortOrder Int       @default(0)
   services  Service[]
 
-  @@map("categories")
+  @@map("Categories")
 }
 
 model Service {
@@ -88,7 +88,7 @@ model Service {
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@index([categoryId])
-  @@map("services")
+  @@map("Services")
 }
 
 // Lịch tuần mặc định: weekday 0 = Chủ nhật .. 6 = Thứ bảy
